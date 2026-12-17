@@ -1,0 +1,63 @@
+name: Instagram sync
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'   # every 6 hours
+    - cron: '41 3 * * 1'     # Mondays: refresh the token
+  workflow_dispatch:
+    inputs:
+      refresh_token:
+        description: 'Also refresh the Instagram token (only works once the token is at least 24 hours old)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 */6 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch latest posts
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: node scripts/instagram-sync.mjs
+      - name: Commit if anything changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/instagram public/data/instagram.json
+          if git diff --cached --quiet; then
+            echo "No new posts."
+          else
+            git commit -m "Sync Instagram posts"
+            git push
+          fi
+
+  refresh-token:
+    if: inputs.refresh_token || github.event.schedule == '41 3 * * 1'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refresh the long-lived token and save it
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.SECRETS_PAT }}
+        run: |
+          RESPONSE=$(curl -sS --fail-with-body -G "https://graph.instagram.com/refresh_access_token" \
+            --data-urlencode "grant_type=ig_refresh_token" \
+            --data-urlencode "access_token=${IG_ACCESS_TOKEN}") || {
+              echo "Refresh failed: $(echo "$RESPONSE" | jq -r '.error.message // "unknown error"')"; exit 1; }
+          NEW_TOKEN=$(echo "$RESPONSE" | jq -r '.access_token // empty')
+          if [ -z "$NEW_TOKEN" ]; then echo "No token in the response."; exit 1; fi
+          echo "::add-mask::$NEW_TOKEN"
+          gh secret set IG_ACCESS_TOKEN --body "$NEW_TOKEN" --repo "${{ github.repository }}"
+          echo "Token refreshed for another $(echo "$RESPONSE" | jq -r '.expires_in / 86400 | floor') days."

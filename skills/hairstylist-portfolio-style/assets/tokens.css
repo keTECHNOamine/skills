@@ -1,0 +1,64 @@
+/* Design tokens for the portfolio. Use these instead of retyping values. */
+:root {
+  /* Base palette: cool neutrals only. No cream, beige, tan, yellow, orange or gold. */
+  --black: #0a0a0a;
+  --charcoal: #1c1c1e;
+  --concrete: #6e6e73;
+  --bone: #f2f2f2;            /* cool white, never warm */
+  --rule: rgba(242, 242, 242, 0.16);   /* 1px lines */
+
+  /* ONE accent. Uncomment the chosen one and delete the rest. */
+  --accent: #3dff8f;          /* acid green */
+  /* --accent: #8b3dff; */    /* electric violet */
+  /* --accent: #d1001f; */    /* blood red */
+  /* --accent: #00e5ff; */    /* ice cyan */
+
+  /* Type */
+  --font-display: 'Grenze Gotisch', 'Pirata One', serif;   /* blackletter: name, look names, section titles */
+  --font-ui: 'Inter Tight', 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, monospace;
+  --label-size: 11px;
+  --label-tracking: 0.12em;
+
+  /* Motion */
+  --ease-wipe: cubic-bezier(0.83, 0, 0.17, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;          /* glitch, hover */
+  --dur-reveal: 700ms;        /* wipes and reveals: 500-900ms */
+
+  /* Surfaces: concrete image underneath, grainy gradient on top */
+  --stage-gradient: linear-gradient(160deg, var(--charcoal) 0%, var(--black) 70%);
+}
+
+/* The stage behind every cut-out. Set --concrete-img to the concrete texture file. */
+.stage {
+  position: relative;
+  background: var(--stage-gradient), var(--concrete-img, none) center / cover;
+  background-blend-mode: multiply;
+}
+/* Grain: an SVG noise layer at low opacity. It sits UNDER the cut-out, never over it. */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.stage > .cutout {
+  position: relative;
+  z-index: 1;                 /* above the grain */
+  filter: drop-shadow(0 24px 32px rgba(0, 0, 0, 0.55));   /* contact shadow; the only filter allowed */
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--concrete);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-reveal: 1ms; --dur-fast: 1ms; }
+}
